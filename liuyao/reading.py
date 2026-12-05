@@ -63,7 +63,7 @@ _CANDIDATE_FACTS = ("wangShuai", "得令", "得日", "月破", "旬空", "日冲
 
 
 def _candidate_dict(c: dict) -> dict:
-    """变爻或日月候选的契约形态：位置键 + 地支五行 + 旺衰空破事实。"""
+    """用神候选的契约形态：位置键 + 地支五行 + 旺衰空破事实。"""
     facts = _entry_dict(c["force"])
     return {**c["place"], "支": c["zhi"], "wuXing": c["wx"],
             **{k: facts[k] for k in _CANDIDATE_FACTS}}
@@ -112,7 +112,7 @@ def build_reading(
             "仇神": _entry_dict(mk_entry(chou_lq, _first_pos(primary, chou_lq))),
         }
 
-    # 用神上卦时给出 用神/原神/忌神 力量评估；见于变爻或日月时取候选事实；
+    # 用神取定本卦一爻时给出 用神/原神/忌神 力量评估；有候选时取候选事实；
     # 伏藏时据飞伏 + 伏神旺衰填充（engine-feifu）
     yong_pos = ys["chosen"]
     candidates = ys["候选"]
@@ -123,7 +123,8 @@ def build_reading(
         yong_wx = primary.yaos[yong_pos - 1].wuxing
         assessment = {"用神": _entry_dict(mk_entry(ys["liuqin"], yong_pos)), **roles(yong_wx)}
     elif candidates:
-        # 用神见于变爻或日月：只有一处才给用神一项；多处不取一，事实只在 yongShen.候选
+        # 用神见于变爻、日月，或现爻两现分不出：只有一处（只会是变爻或日月）才给用神一项；
+        # 多处不取一，事实只在 yongShen.候选
         assessment = roles(candidates[0]["wx"])   # 同一六亲五行相同
         if len(candidates) == 1:
             c = candidates[0]

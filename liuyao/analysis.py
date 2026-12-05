@@ -222,8 +222,8 @@ def select_yongshen(
     """返回 {liuqin, positions, chosen, 两现, 伏藏, 来源, 候选, fushen?, 应爻为纲?}。
 
     来源为「现爻」「变爻」「日月」「伏神」之一。用神不在本卦现爻时，依次找变爻、
-    日月、伏神，取到即止（规则清单 YS-04 至 YS-07）。来源为变爻或日月时，
-    候选逐处列出，不止一处标两现、不取一，chosen 为 None。
+    日月、伏神，取到即止（规则清单 YS-04 至 YS-07）。来源为变爻或日月，或现爻两现
+    分不出（YS-08 至 YS-10）时，候选逐处列出，不止一处标两现、不取一，chosen 为 None。
     bian 为变卦（无动爻时为 None）；候选每项为 {place, zhi, wx, force}，由组装层转成契约字段。
     """
     # 方案占/谋望：以应爻为用神之纲（应代表所谋之事/彼方）。应爻恒上卦，无伏藏。
@@ -241,14 +241,17 @@ def select_yongshen(
     positions = chart.liuqin_positions(liuqin)
 
     if positions:
-        if len(positions) == 1:
-            chosen = positions[0]
+        remaining = _resolve_liang_xian(chart, positions, month_branch, day_zhi, xunkong)
+        if len(remaining) == 1:
+            chosen, candidates = remaining[0], []
         else:
-            chosen = _resolve_liang_xian(chart, positions, month_branch, day_zhi,
-                                         xunkong, moving)
+            # 走到这里说明两现分不出：几处都列出，不取一（负责人 2026-12-05 决定）
+            chosen = None
+            candidates = [_candidate({"爻位": pos}, chart.yaos[pos - 1].zhi, liuqin,
+                                     month_branch, day_zhi, xunkong) for pos in remaining]
         return {"liuqin": liuqin, "positions": positions, "chosen": chosen,
                 "两现": len(positions) > 1, "伏藏": False,
-                "来源": "现爻", "候选": []}
+                "来源": "现爻", "候选": candidates}
 
     # 走到这里说明用神不在本卦现爻：先看变爻，再看日月，都没有才取伏神
     source, hits = "变爻", _changed_line_hits(bian, moving, liuqin)
@@ -272,7 +275,10 @@ def select_yongshen(
 
 def _candidate(place: dict, zhi: str, liuqin: str, month_branch: int, day_zhi: int,
                xunkong: tuple[int, int]) -> dict:
-    """变爻或日月一处用神候选：位置键、地支五行与力量事实（算法同伏神，不计动变）。"""
+    """一处用神候选（变爻、日月，或现爻两现分不出）：位置键、地支五行与力量事实。
+
+    事实按地支直接算，算法同伏神；契约只取旺衰空破六项，不含动变。
+    """
     wx = ZHI_WUXING[zhi]
     return {"place": place, "zhi": zhi, "wx": wx,
             "force": fushen_force(wx, zhi, liuqin, None, month_branch, day_zhi, xunkong)}
@@ -295,22 +301,21 @@ def _riyue_hits(chart: HexagramChart, liuqin: str, month_branch: int,
             if _liuqin(_branch_wx(zhi), chart.palace_wuxing) == liuqin]
 
 
-def _resolve_liang_xian(chart, positions, month_branch, day_zhi, xunkong, moving):
-    """两现取一优先级：①动 ②空破 ③临世应 ④得月日生扶 ⑤近世爻。"""
-    po = _chong(month_branch)
-    month_wx = _branch_wx(month_branch)
-    day_wx = _branch_wx(day_zhi)
+def _resolve_liang_xian(chart: HexagramChart, positions: list[int], month_branch: int,
+                        day_zhi: int, xunkong: tuple[int, int]) -> list[int]:
+    """两现、多现依次按持世、临月建日辰、月破、旬空往下比（规则清单 YS-08 至 YS-10）。
 
-    def rank(pos: int) -> tuple:
-        y = chart.yaos[pos - 1]
-        zi = ZHI.index(y.zhi)
-        moving_f = pos in moving
-        kongpo = (zi in xunkong) or (zi == po)
-        shiying = y.shiying is not None
-        ws = wangshuai(y.wuxing, month_wx)
-        de = ws in ("旺", "相") or day_wx == y.wuxing or _SHENG[day_wx] == y.wuxing
-        dist = abs(pos - chart.shi_pos)
-        # 优先级越靠前权重越高；最后用"近世爻"(dist 越小越好)
-        return (moving_f, kongpo, shiying, de, -dist)
-
-    return max(positions, key=rank)
+    返回剩下的爻位：只剩一处即取定；剩多处表示四条都分不出。
+    """
+    flags = {f.position: f for f in yao_flags(chart, month_branch, day_zhi, xunkong)}
+    rules = (
+        lambda pos: pos == chart.shi_pos,
+        lambda pos: ZHI.index(chart.yaos[pos - 1].zhi) in (month_branch, day_zhi),
+        lambda pos: flags[pos].yuepo,
+        lambda pos: flags[pos].xunkong,
+    )
+    remaining = list(positions)
+    for hit in rules:
+        # 命中多处只在这几处里比下一条；一处都没命中就跳过这条
+        remaining = [pos for pos in remaining if hit(pos)] or remaining
+    return remaining

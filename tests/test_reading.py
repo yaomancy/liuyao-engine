@@ -75,16 +75,20 @@ def test_huitou_cross_element_relations_unchanged():
     assert _huitou("木", ZHI.index("寅"), "火", ZHI.index("巳")) is None
 
 
-def test_huitou_classic_jie_to_xu():
-    # 《增删卜易·进神退神章》：戌月癸巳日，丑土官鬼动化辰土进神。
+def test_huitou_classic_shihe_to_bi():
+    # 《增删卜易·进神退神章》：卯月乙丑日占求婚，噬嗑之比，「財爻持世化進神」（四柱取 2030-03-31）。
+    # 原书以妻财为用神，引擎的「姻缘」类取官鬼，这里用「财运」类取妻财。
+    # 妻财两现（五爻未土持世、三爻辰土），取持世的五爻；未土动化戌土为进神。
     reading = build_reading(
-        category="事业", text="古籍卦例", bits="110010", moving={3: "老阴"},
-        four_pillars=four_pillars_from_ganzhi("甲子", "甲戌", "癸巳"),
+        category="财运", text="古籍卦例", bits="100101",
+        moving={1: "老阳", 4: "老阳", 5: "老阴", 6: "老阳"},
+        four_pillars=four_pillars_from_ganzhi("庚戌", "己卯", "乙丑", "壬午"),
     )
-    assert reading["primary"]["name"] == "水泽节"
-    assert reading["changed"]["name"] == "水天需"
-    assert reading["primary"]["lines"][2]["纳甲"]["支"] == "丑"
-    assert reading["changed"]["lines"][2]["纳甲"]["支"] == "辰"
+    assert reading["primary"]["name"] == "火雷噬嗑"
+    assert reading["changed"]["name"] == "水地比"
+    assert reading["yongShen"]["chosen"] == 5
+    assert reading["primary"]["lines"][4]["纳甲"]["支"] == "未"
+    assert reading["changed"]["lines"][4]["纳甲"]["支"] == "戌"
     assert reading["assessment"]["用神"]["huiTou"] == "化进"
 
 
@@ -94,14 +98,13 @@ def test_category_mapping():
     assert CATEGORY_TO_YONGSHEN["事业"] == "官鬼"
 
 
-# ── 5.2 两现优先级：动者优先 ──────────────────────────────
-def test_liang_xian_prefers_moving():
-    """天风姤 兄弟两现(三爻酉、五爻申)；三爻发动 → 取三爻。"""
+# ── 5.2 两现：依次按持世、临月日、月破、旬空往下比，动爻不参与 ──────
+def test_liang_xian_ignores_moving():
+    """天风姤 兄弟两现(三爻酉、五爻申)，子月甲子日：都不持世、不临月日、不空不破，分不出。
+    动爻不参与比较（古法「舍静用动」不保留，规则清单 YS-10）。"""
     chart = cast_chart("011111", GAN.index("甲"))
     fp = _fp("丙子", "甲子", ("戌", "亥"))
-    chosen = _resolve_liang_xian(
-        chart, [3, 5], fp.month.zhi, fp.day.zhi, fp.xunkong, {3})
-    assert chosen == 3
+    assert _resolve_liang_xian(chart, [3, 5], fp.month.zhi, fp.day.zhi, fp.xunkong) == [3, 5]
 
 
 # ── 5.3 + 6：例1 乾为天 财运 完整组装 ──────────────────────

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "liuyao-engine"
-version = "0.2.0"
+version = "0.3.0"
 description = "Deterministic I Ching (Liu Yao) hexagram engine — 六爻装卦/断法/历法确定性引擎，与 najia 交叉验证"
 readme = "README.md"
 requires-python = ">=3.11"
