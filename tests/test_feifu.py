@@ -8,16 +8,17 @@
 import pytest
 
 from liuyao.analysis import feifu, wangshuai
-from liuyao.calendar import four_pillars_from_ganzhi
-from liuyao.hexagram import cast_chart
+from liuyao.calendar import ZHI, four_pillars_from_ganzhi
+from liuyao.hexagram import ZHI_WUXING, cast_chart
 from liuyao.reading import build_reading
 
 najia_mod = pytest.importorskip("najia.najia")
 from najia.najia import Najia  # noqa: E402
 
-_FP = four_pillars_from_ganzhi(year="丙午", month="丙申", day="庚寅", hour="辛巳")
-# 月支 申=金，供伏神旺衰核验
-_MONTH_WX = "金"
+_FP = four_pillars_from_ganzhi(year="丙午", month="丙申", day="庚申", hour="辛巳")
+# 月建、日辰配出用神时不取伏神（YS-06）。申金对火宫即妻财，火宫缺妻财的卦改用子月子日，
+# 使 64 卦里缺妻财的都经伏神差分；_FP 日辰取申而非寅，免得金宫也被日辰截走
+_FP_ZI = four_pillars_from_ganzhi(year="丙午", month="庚子", day="庚子", hour="辛巳")
 
 
 def test_feifu_five_relations():
@@ -38,14 +39,16 @@ def _najia_hide(bits):
 
 def test_feifu_differential_vs_najia():
     """遍历本卦：凡 财运(妻财)伏藏者，伏神纳甲与飞伏生克须与 najia 一致。"""
-    checked = 0
+    checked = missing = 0
     for n in range(64):
         bits = format(n, "06b")
         chart = cast_chart(bits, _FP.day.gan)
         if chart.liuqin_positions("妻财"):
             continue  # 妻财上卦，非伏藏
+        missing += 1
+        fp = _FP_ZI if chart.palace_wuxing == "火" else _FP
         rd = build_reading(category="财运", text="差分", bits=bits,
-                           moving={}, four_pillars=_FP)
+                           moving={}, four_pillars=fp)
         fu_line = next((y for y in rd["primary"]["lines"] if y["伏神"]), None)
         if not fu_line:
             continue
@@ -67,10 +70,11 @@ def test_feifu_differential_vs_najia():
 
         # 伏神旺衰 = wangshuai(伏神五行, 月令五行)，与 assessment 一致
         a = rd["assessment"]["用神"]
-        assert a["wangShuai"] == wangshuai(nj_fu_wx, _MONTH_WX), (bits, a["wangShuai"])
+        month_wx = ZHI_WUXING[ZHI[fp.month.zhi]]
+        assert a["wangShuai"] == wangshuai(nj_fu_wx, month_wx), (bits, a["wangShuai"])
         assert a["position"] is None and a["伏藏"] is True   # 用神不在可见卦面
         checked += 1
-    assert checked >= 5, f"伏藏样本过少({checked})"
+    assert checked == missing, f"缺妻财 {missing} 卦，只核验了 {checked} 卦"
 
 
 def test_anchor_dishan_qian_caiyun():

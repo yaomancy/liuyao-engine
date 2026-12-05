@@ -28,7 +28,7 @@ from .cast import CastResult, lines_from_tosses, toss, toss_line, yao_from_coins
 from .hexagram import GUA64, HexagramChart, Yao, cast_changed, cast_chart, find_fushen
 from .reading import build_reading
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     # 起卦

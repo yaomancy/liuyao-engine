@@ -3,7 +3,7 @@
 - 旬空/月破/日冲：按四柱给每爻打事实标记
 - 旺相休囚死：用神/原神/忌神在月令下的状态
 - 回头生克 / 化进退：动爻与其变爻的关系
-- 用神选取：类别→六亲映射、两现优先级、伏藏取伏神
+- 用神选取：类别→六亲映射、两现优先级；不上卦时依次找变爻、日月、伏神
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from .hexagram import (
     _SHENG,
     ZHI_WUXING,
     HexagramChart,
+    _liuqin,
     find_fushen,
 )
 
@@ -216,8 +217,15 @@ def select_yongshen(
     xunkong: tuple[int, int],
     moving: set[int],
     day_gan: int,
+    bian: HexagramChart | None,
 ) -> dict:
-    """返回 {liuqin, positions, chosen, 两现, 伏藏, fushen?, 应爻为纲?}。"""
+    """返回 {liuqin, positions, chosen, 两现, 伏藏, 来源, 候选, fushen?, 应爻为纲?}。
+
+    来源为「现爻」「变爻」「日月」「伏神」之一。用神不在本卦现爻时，依次找变爻、
+    日月、伏神，取到即止（规则清单 YS-04 至 YS-07）。来源为变爻或日月时，
+    候选逐处列出，不止一处标两现、不取一，chosen 为 None。
+    bian 为变卦（无动爻时为 None）；候选每项为 {place, zhi, wx, force}，由组装层转成契约字段。
+    """
     # 方案占/谋望：以应爻为用神之纲（应代表所谋之事/彼方）。应爻恒上卦，无伏藏。
     if category in YING_AS_YONGSHEN:
         # 应爻由装卦写入。找不到时明确失败，避免把 None 拿去减 1。
@@ -226,28 +234,65 @@ def select_yongshen(
             raise ValueError(f"卦盘缺少应爻，无法以应爻为用神之纲: {category}")
         ying = chart.yaos[yp - 1]
         return {"liuqin": ying.liuqin, "positions": [yp], "chosen": yp,
-                "两现": False, "伏藏": False, "应爻为纲": True}
+                "两现": False, "伏藏": False, "应爻为纲": True,
+                "来源": "现爻", "候选": []}
 
     liuqin = CATEGORY_TO_YONGSHEN[category]
     positions = chart.liuqin_positions(liuqin)
 
-    if not positions:  # 伏藏
-        fu = find_fushen(chart, liuqin, day_gan)
-        return {
-            "liuqin": liuqin, "positions": [], "chosen": None,
-            "两现": False, "伏藏": True,
-            "fushen": {"position": fu.position, "najia": fu.najia,
-                       "wuxing": fu.wuxing, "zhi": fu.zhi} if fu else None,
-        }
+    if positions:
+        if len(positions) == 1:
+            chosen = positions[0]
+        else:
+            chosen = _resolve_liang_xian(chart, positions, month_branch, day_zhi,
+                                         xunkong, moving)
+        return {"liuqin": liuqin, "positions": positions, "chosen": chosen,
+                "两现": len(positions) > 1, "伏藏": False,
+                "来源": "现爻", "候选": []}
 
-    if len(positions) == 1:
-        return {"liuqin": liuqin, "positions": positions, "chosen": positions[0],
-                "两现": False, "伏藏": False}
+    # 走到这里说明用神不在本卦现爻：先看变爻，再看日月，都没有才取伏神
+    source, hits = "变爻", _changed_line_hits(bian, moving, liuqin)
+    if not hits:
+        source, hits = "日月", _riyue_hits(chart, liuqin, month_branch, day_zhi)
+    if hits:
+        candidates = [_candidate(place, zhi, liuqin, month_branch, day_zhi, xunkong)
+                      for place, zhi in hits]
+        return {"liuqin": liuqin, "positions": [], "chosen": None,
+                "两现": len(candidates) > 1, "伏藏": False,
+                "来源": source, "候选": candidates}
 
-    chosen = _resolve_liang_xian(chart, positions, month_branch, day_zhi,
-                                 xunkong, moving)
-    return {"liuqin": liuqin, "positions": positions, "chosen": chosen,
-            "两现": True, "伏藏": False}
+    fu = find_fushen(chart, liuqin, day_gan)
+    return {
+        "liuqin": liuqin, "positions": [], "chosen": None,
+        "两现": False, "伏藏": True, "来源": "伏神", "候选": [],
+        "fushen": {"position": fu.position, "najia": fu.najia,
+                   "wuxing": fu.wuxing, "zhi": fu.zhi} if fu else None,
+    }
+
+
+def _candidate(place: dict, zhi: str, liuqin: str, month_branch: int, day_zhi: int,
+               xunkong: tuple[int, int]) -> dict:
+    """变爻或日月一处用神候选：位置键、地支五行与力量事实（算法同伏神，不计动变）。"""
+    wx = ZHI_WUXING[zhi]
+    return {"place": place, "zhi": zhi, "wx": wx,
+            "force": fushen_force(wx, zhi, liuqin, None, month_branch, day_zhi, xunkong)}
+
+
+def _changed_line_hits(bian: HexagramChart | None, moving: set[int],
+                       liuqin: str) -> list[tuple[dict, str]]:
+    """动爻变出用神六亲的各处，按爻位升序。变卦六亲照本卦之宫配（cast_changed）。"""
+    if bian is None:
+        return []
+    return [({"变爻位": pos}, bian.yaos[pos - 1].zhi)
+            for pos in sorted(moving) if bian.yaos[pos - 1].liuqin == liuqin]
+
+
+def _riyue_hits(chart: HexagramChart, liuqin: str, month_branch: int,
+                day_zhi: int) -> list[tuple[dict, str]]:
+    """月建、日辰地支按本卦之宫配出用神六亲的，先月建、后日辰（顺序不表示优先）。"""
+    return [({"日月": name}, ZHI[zhi])
+            for name, zhi in (("月建", month_branch), ("日辰", day_zhi))
+            if _liuqin(_branch_wx(zhi), chart.palace_wuxing) == liuqin]
 
 
 def _resolve_liang_xian(chart, positions, month_branch, day_zhi, xunkong, moving):

@@ -201,7 +201,7 @@ def test_ying_as_yongshen_uses_ying_line(category):
     chart = cast_chart("111111", fp.day.gan)
     ying = _ying_line(chart)
     ys = select_yongshen(
-        chart, category, fp.month.zhi, fp.day.zhi, fp.xunkong, set(), fp.day.gan,
+        chart, category, fp.month.zhi, fp.day.zhi, fp.xunkong, set(), fp.day.gan, None,
     )
     assert ys == {
         "liuqin": ying.liuqin,
@@ -210,6 +210,8 @@ def test_ying_as_yongshen_uses_ying_line(category):
         "两现": False,
         "伏藏": False,
         "应爻为纲": True,
+        "来源": "现爻",
+        "候选": [],
     }
 
     reading = build_reading(
@@ -229,7 +231,7 @@ def test_ying_as_yongshen_missing_ying_raises(category, monkeypatch):
     broken = _without_ying(cast_chart("111111", fp.day.gan))
     with pytest.raises(ValueError, match="缺少应爻"):
         select_yongshen(
-            broken, category, fp.month.zhi, fp.day.zhi, fp.xunkong, set(), fp.day.gan,
+            broken, category, fp.month.zhi, fp.day.zhi, fp.xunkong, set(), fp.day.gan, None,
         )
 
     monkeypatch.setattr("liuyao.reading.cast_chart", lambda bits, day_gan: broken)
