@@ -252,3 +252,21 @@ def test_fushen_force_hidden_position_is_none():
     assert entry.fadong is False
     assert entry.huitou is None
     assert entry.andong is False
+
+
+def test_changed_line_liuqin_follows_primary_palace():
+    """《卜筮正宗》遁之同人：「卦初爻丙辰父母，即變出己卯妻財」。乾宫属金，金克木为妻财。"""
+    fp = _fp("丙子", "甲子", ("戌", "亥"))
+    r = build_reading(category="财运", text="", bits="001111", moving={1: "老阴"}, four_pillars=fp)
+    assert (r["primary"]["name"], r["changed"]["name"]) == ("天山遁", "天火同人")
+    assert r["primary"]["lines"][0]["liuQin"] == "父母"
+    changed = r["changed"]["lines"][0]
+    assert (changed["纳甲"], changed["liuQin"]) == ({"干": "己", "支": "卯"}, "妻财")
+
+
+def test_changed_line_liuqin_gou_to_song():
+    """姤之讼：三爻酉金动，变出午火。乾宫属金，火克金为官鬼（按讼卦离宫会误成兄弟）。"""
+    fp = _fp("丙子", "甲子", ("戌", "亥"))
+    r = build_reading(category="财运", text="", bits="011111", moving={3: "老阳"}, four_pillars=fp)
+    changed = r["changed"]["lines"][2]
+    assert (changed["纳甲"]["支"], changed["liuQin"]) == ("午", "官鬼")

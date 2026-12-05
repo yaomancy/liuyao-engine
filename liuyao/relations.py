@@ -11,7 +11,7 @@ from __future__ import annotations
 from typing import Literal, TypedDict
 
 from .calendar import ZHI
-from .hexagram import HexagramChart
+from .hexagram import HexagramChart, _liuqin
 
 _Z = {c: i for i, c in enumerate(ZHI)}   # 地支 → 索引
 
@@ -232,7 +232,8 @@ def yong_relations(
             bz = _i(bian.yaos[yong_pos - 1].zhi)
             if bz == mu:
                 types.append("化")
-                if bian.yaos[yong_pos - 1].liuqin == "官鬼":
+                # 变出之爻的六亲照本卦之宫（「變出之爻安六親者仍照正卦而推」），不依赖调用方传入的变卦怎么配
+                if _liuqin(bian.yaos[yong_pos - 1].wuxing, primary.palace_wuxing) == "官鬼":
                     sui_gui = True
     if types:
         rel["入墓"] = {"type": "".join(dict.fromkeys(types))}

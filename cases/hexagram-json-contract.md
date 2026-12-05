@@ -57,7 +57,7 @@ HexagramReading {
     "lines": [Line, Line, Line, Line, Line, Line]   // 索引0=初爻 … 索引5=上爻
   },
 
-  "changed": Hexagram | null,    // 变卦；无动爻时为 null。结构同 primary（lines 重新装卦）
+  "changed": Hexagram | null,    // 变卦；无动爻时为 null。结构同 primary（lines 重新装卦，六亲照本卦之宫）
 
   "yongShen": {
     "liuQin": liuQin,            // 用神六亲（由 category 映射）
@@ -179,7 +179,7 @@ ForceEntry {
 
 - **assessment 也结构化**：把旺衰/空破/回头生克做成枚举字段，AI 只能在既定事实上推理，无法"重新理解"卦理（事实锁定的技术保证）。
 - **原神/忌神随用神而定**：原神＝生用神之六亲、忌神＝克用神之六亲，引擎据用神五行自动定位。
-- **变卦 lines 重新装卦**：变卦是一个完整的卦，其纳甲/六亲按变卦本身重排；动爻的"回头生克"记录在本卦该爻的 assessment.huiTou。
+- **变卦 lines 重新装卦**：变卦是一个完整的卦，其纳甲按变卦本身重排；六亲仍以本卦之宫的五行为「我」（《增删卜易·动变章》「變出之爻安六親者仍照正卦而推」，《卜筮正宗》遁之同人例「即變出己卯妻財」）。`changed` 不带宫字段：顶层 `palace` 是本卦之宫，下游不要按变卦所属之宫重算六亲。动爻的"回头生克"记录在本卦该爻的 assessment.huiTou。
 - **前端可纯渲染**：primary.lines + changed 即可画出完整卦盘，无需任何额外计算。
 
 ---
