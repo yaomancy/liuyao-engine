@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 # ── 八卦（三爻，自下而上的二进制）──────────────────────────
 TRIGRAM_NAME = {
@@ -196,6 +196,19 @@ def cast_chart(bits: str, day_gan: int) -> HexagramChart:
         ying_pos=ying,
         yaos=tuple(yaos),
     )
+
+
+def cast_changed(primary: HexagramChart, moving: set[int], day_gan: int) -> HexagramChart:
+    """变卦：本卦的动爻（爻位 1-6）阴阳互变后装卦，但各爻六亲仍以本卦之宫的五行为「我」。
+
+    依《增删卜易·动变章》「變出之爻安六親者仍照正卦而推」；《卜筮正宗》遁之同人例
+    「卦初爻丙辰父母，即變出己卯妻財」同此。其余字段照变卦本身：palace、palace_wuxing、
+    世应仍是变卦自己的，所以不要拿 palace_wuxing 重算这份变卦的六亲。
+    """
+    changed_bits = "".join(str(1 - int(c)) if (i + 1) in moving else c for i, c in enumerate(primary.bits))
+    chart = cast_chart(changed_bits, day_gan)
+    yaos = tuple(replace(y, liuqin=_liuqin(y.wuxing, primary.palace_wuxing)) for y in chart.yaos)
+    return replace(chart, yaos=yaos)
 
 
 def find_fushen(chart: HexagramChart, liuqin: str, day_gan: int) -> Yao | None:

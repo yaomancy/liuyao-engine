@@ -9,7 +9,9 @@ import random
 
 import pytest
 
-from liuyao.hexagram import GAN, cast_chart
+from liuyao.calendar import four_pillars_from_ganzhi
+from liuyao.hexagram import GAN, cast_changed, cast_chart
+from liuyao.reading import build_reading
 
 najia_mod = pytest.importorskip("najia.najia")
 from najia.najia import Najia  # noqa: E402
@@ -49,8 +51,30 @@ def test_differential_vs_najia():
             "世": (chart.shi_pos, d["shiy"][0]),
             "应": (chart.ying_pos, d["shiy"][1]),
         }
+        moving = {i + 1 for i, p in enumerate(params) if p > 2}
+        if moving:   # 有动爻：变卦六亲照本卦之宫，覆盖多爻同动
+            changed = cast_changed(chart, moving, day_gan)
+            checks["变卦六亲"] = ([y.liuqin for y in changed.yaos], list(d["bian"]["qin6"]))
         for field, (mine, theirs) in checks.items():
             if mine != theirs:
                 mismatches.append(f"{bits} {field}: 本={mine} najia={theirs}")
 
     assert not mismatches, "差分不一致：\n" + "\n".join(mismatches[:20])
+
+
+def test_changed_liuqin_vs_najia():
+    """变卦六亲：64 卦逐爻单独发动，与 najia 的变卦六亲逐爻一致（两者都以本卦之宫为「我」）。"""
+    fp = four_pillars_from_ganzhi("甲子", "丙寅", "甲子")
+    mismatches = []
+    for n in range(64):
+        bits = format(n, "06b")
+        for pos in range(6):
+            params = [1 if c == "1" else 2 for c in bits]
+            params[pos] = 3 if bits[pos] == "1" else 4
+            theirs = _najia_chart(params, _DATES[0])["bian"]["qin6"]
+            moving = {pos + 1: "老阳" if bits[pos] == "1" else "老阴"}
+            r = build_reading(category="财运", text="", bits=bits, moving=moving, four_pillars=fp)
+            mine = [y["liuQin"] for y in r["changed"]["lines"]]
+            if mine != list(theirs):
+                mismatches.append(f"{bits} 第{pos + 1}爻动: 本={mine} najia={list(theirs)}")
+    assert not mismatches, f"变卦六亲不一致 {len(mismatches)} 处：\n" + "\n".join(mismatches[:10])

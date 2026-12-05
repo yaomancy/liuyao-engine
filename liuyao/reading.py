@@ -22,6 +22,7 @@ from .hexagram import (
     _SHENG,
     HexagramChart,
     _liuqin,
+    cast_changed,
     cast_chart,
 )
 from .relations import (
@@ -30,13 +31,6 @@ from .relations import (
     line_relations,
     yong_relations,
 )
-
-
-def _bian_bits(bits: str, moving: set[int]) -> str:
-    """变卦：翻转所有动爻位（position 1-6 → 索引 0-5）。"""
-    return "".join(
-        str(1 - int(c)) if (i + 1) in moving else c for i, c in enumerate(bits)
-    )
 
 
 def _yuan_ji_chou_liuqin(yongshen_wx: str, palace_wx: str) -> tuple[str, str, str]:
@@ -87,7 +81,7 @@ def build_reading(
     moving_set = set(moving)
 
     primary = cast_chart(bits, day_gan)
-    bian = cast_chart(_bian_bits(bits, moving_set), day_gan) if moving_set else None
+    bian = cast_changed(primary, moving_set, day_gan) if moving_set else None
 
     flags = {f.position: f for f in
              yao_flags(primary, month_branch, day_zhi, xunkong)}

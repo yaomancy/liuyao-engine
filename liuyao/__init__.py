@@ -25,7 +25,7 @@ from .calendar import (
     ganzhi_from_str,
 )
 from .cast import CastResult, lines_from_tosses, toss, toss_line, yao_from_coins
-from .hexagram import GUA64, HexagramChart, Yao, cast_chart, find_fushen
+from .hexagram import GUA64, HexagramChart, Yao, cast_changed, cast_chart, find_fushen
 from .reading import build_reading
 
 __version__ = "0.1.0"
@@ -44,6 +44,7 @@ __all__ = [
     "FourPillars",
     "GanZhi",
     # 装卦
+    "cast_changed",
     "cast_chart",
     "find_fushen",
     "HexagramChart",

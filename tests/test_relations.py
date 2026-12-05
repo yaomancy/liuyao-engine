@@ -5,7 +5,7 @@
 from typing import get_type_hints
 
 from liuyao.calendar import ZHI
-from liuyao.hexagram import cast_chart
+from liuyao.hexagram import cast_changed, cast_chart
 from liuyao.relations import (
     GuaLayerRelations,
     LineRelation,
@@ -139,7 +139,7 @@ def test_dong_mu_suigui_and_plain_dong_mu():
 
     # 用神自己也动，但变出的地支不是墓库：只记动墓，不记化墓
     both = {1, 6}
-    bian = cast_chart(_flip("101110", both), 0)
+    bian = cast_changed(ge, both, 0)
     assert bian.yaos[0].zhi != "未"
     rel = yong_relations(ge, bian, 1, "木", both, _z("子"), _z("寅"))
     assert rel == {"入墓": {"type": "动"}, "随鬼入墓": True}
@@ -163,27 +163,39 @@ def test_ri_dong_combines_in_order():
 
 
 def test_hua_mu_suigui_and_plain_hua_mu():
-    """离为火上爻巳火动化戌：戌是火之墓，变爻官鬼 → 化墓且随鬼入墓。"""
-    bits = "101101"
-    movers = {6}
+    """地火明夷三爻亥水动化辰：辰是水之墓；按本卦坎宫，辰土克水为官鬼 → 化墓且随鬼入墓。"""
+    bits = "101000"
+    movers = {3}
     primary = cast_chart(bits, 0)
-    bian = cast_chart(_flip(bits, movers), 0)
-    assert bian.name == "雷火丰"
-    assert bian.yaos[5].zhi == "戌" and bian.yaos[5].liuqin == "官鬼"
-    rel = yong_relations(primary, bian, 6, "火", movers, _z("子"), _z("丑"))
+    bian = cast_changed(primary, movers, 0)
+    assert (primary.name, bian.name) == ("地火明夷", "地雷复")
+    assert bian.yaos[2].zhi == "辰" and bian.yaos[2].liuqin == "官鬼"
+    rel = yong_relations(primary, bian, 3, "水", movers, _z("午"), _z("未"))
     assert rel == {"入墓": {"type": "化"}, "随鬼入墓": True}
 
     # 日辰也是墓库：日、化按顺序拼接
-    rel = yong_relations(primary, bian, 6, "火", movers, _z("戌"), _z("子"))
+    rel = yong_relations(primary, bian, 3, "水", movers, _z("辰"), _z("午"))
     assert rel["入墓"] == {"type": "日化"}
     assert rel["随鬼入墓"] is True
     assert rel["长生态"] == {"日": "墓"}
 
-    # 火地晋上爻动化戌，变爻是妻财，不是官鬼
+    # 离为火上爻巳火动化戌：戌是火之墓；按本卦离宫，火生土为子孙，不是官鬼（按变卦丰卦坎宫才会算成官鬼）
+    li_bits = "101101"
+    li = cast_chart(li_bits, 0)
+    li_bian = cast_changed(li, {6}, 0)
+    assert li_bian.yaos[5].zhi == "戌" and li_bian.yaos[5].liuqin == "子孙"
+    rel = yong_relations(li, li_bian, 6, "火", {6}, _z("子"), _z("丑"))
+    assert rel == {"入墓": {"type": "化"}}
+    # 调用方直接传按变卦本宫配六亲的变卦，随鬼入墓仍照本卦之宫判
+    own_palace = cast_chart(_flip(li_bits, {6}), 0)
+    assert own_palace.yaos[5].liuqin == "官鬼"
+    assert yong_relations(li, own_palace, 6, "火", {6}, _z("子"), _z("丑")) == rel
+
+    # 火地晋上爻动化戌：按本卦乾宫，土生金为父母，不是官鬼
     jin_bits = "000101"
     jin = cast_chart(jin_bits, 0)
-    jin_bian = cast_chart(_flip(jin_bits, {6}), 0)
-    assert jin_bian.yaos[5].zhi == "戌" and jin_bian.yaos[5].liuqin == "妻财"
+    jin_bian = cast_changed(jin, {6}, 0)
+    assert jin_bian.yaos[5].zhi == "戌" and jin_bian.yaos[5].liuqin == "父母"
     rel = yong_relations(jin, jin_bian, 6, "火", {6}, _z("子"), _z("丑"))
     assert rel == {"入墓": {"type": "化"}}
 
@@ -193,7 +205,7 @@ def test_dong_hua_without_suigui():
     bits = "011111"
     movers = {1, 3}
     primary = cast_chart(bits, 0)
-    bian = cast_chart(_flip(bits, movers), 0)
+    bian = cast_changed(primary, movers, 0)
     assert bian.name == "天泽履"
     assert primary.yaos[0].zhi == "丑" and bian.yaos[2].zhi == "丑"
     rel = yong_relations(primary, bian, 3, "金", movers, _z("子"), _z("午"))
@@ -205,6 +217,6 @@ def test_moving_yong_that_does_not_transform_into_tomb():
     bits = "111111"
     movers = {2}
     primary = cast_chart(bits, 0)
-    bian = cast_chart(_flip(bits, movers), 0)
+    bian = cast_changed(primary, movers, 0)
     assert bian.yaos[1].zhi == "丑"
     assert yong_relations(primary, bian, 2, "木", movers, _z("子"), _z("寅")) == {}
