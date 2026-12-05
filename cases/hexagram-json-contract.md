@@ -62,9 +62,12 @@ HexagramReading {
   "yongShen": {
     "liuQin": liuQin,            // 用神六亲（由 category 映射）
     "positions": [int],         // 用神所在爻位（可能多个）
-    "chosen": int | null,       // 最终选定的用神爻位（两现时按优先级取一；伏藏时为 null）
-    "两现": boolean,
-    "伏藏": boolean              // true 时见对应 Line.伏神
+    "chosen": int | null,       // 最终选定的用神爻位（两现时按优先级取一；来源不是现爻时为 null）
+    "两现": boolean,            // 现爻多处，或变爻、日月候选多处
+    "伏藏": boolean,             // 仅来源为伏神时为 true，见对应 Line.伏神
+    "应爻为纲": boolean,
+    "来源": "现爻" | "变爻" | "日月" | "伏神",
+    "候选": [Candidate]          // 来源为变爻或日月时逐处列出，否则 []
   },
 
   "assessment": {               // 力量评估骨架——全为事实标记，无吉凶结论
@@ -95,9 +98,17 @@ Line {
   }
 }
 
+Candidate {                    // 用神不在现爻时，见于变爻或日月的一处
+  "变爻位"?: int,              // 来源为变爻：变出用神的动爻爻位
+  "日月"?: "月建" | "日辰",     // 来源为日月
+  "支": string, "wuXing": wuXing,
+  "wangShuai": wangShuai, "得令": boolean, "得日": boolean,
+  "月破": boolean, "旬空": boolean, "日冲": boolean
+}
+
 ForceEntry {
   "liuQin": liuQin,
-  "position": int | null,      // 所评估之爻；伏藏时可为 null
+  "position": int | null,      // 所评估之爻；用神伏藏或见于变爻、日月时为 null
   "wangShuai": wangShuai,      // 在月建下的旺相休囚死
   "得令": boolean,             // 得月建之气
   "得日": boolean,             // 得日辰生扶
@@ -105,7 +116,9 @@ ForceEntry {
   "旬空": boolean,
   "月破": boolean,
   "发动": boolean,
-  "huiTou": huiTou             // 发动时的化进/化退/回头生克/化空
+  "huiTou": huiTou,            // 发动时的化进/化退/回头生克/化空
+  "来源"?: "变爻" | "日月",     // 仅 assessment.用神：用神见于变爻或日月且只有一处时
+  "变爻位"?: int, "日月"?: "月建" | "日辰"   // 同上，随来源二选一
 }
 ```
 
@@ -154,7 +167,8 @@ ForceEntry {
     ]
   },
   "changed": null,
-  "yongShen": { "liuQin": "妻财", "positions": [2], "chosen": 2, "两现": false, "伏藏": false },
+  "yongShen": { "liuQin": "妻财", "positions": [2], "chosen": 2, "两现": false, "伏藏": false,
+                "应爻为纲": false, "来源": "现爻", "候选": [] },
   "assessment": {
     "用神": { "liuQin":"妻财", "position":2, "wangShuai":"死",
               "得令":false, "得日":true, "被日冲":false,
@@ -223,3 +237,16 @@ Python 侧用 `TypedDict` 固定这些键，运行时仍是普通 `dict`：
 | `长生态` | `{ "日"?: "长生"｜"帝旺"｜"墓"｜"绝", "月"?: 同上 }`。只保留落到四要点上的一侧 |
 
 十二长生锁定【水土同宫·长生在申】。`日`＝日墓，`动`＝某动爻地支为用神墓库，`化`＝用神动而变爻地支为墓库。
+
+
+## 用神不上卦时的找法
+
+用神六亲不在本卦现爻时，依次找变爻、日月、伏神，取到即止。依《卜筮正宗·用神不上卦诀》「正卦如無變又無，就將首卦六親攻」与《增删卜易》「若用神不現，卽以日月為用神」「飛爻變爻俱無用神者，始尋伏神」；变爻与日月的先后由产品负责人定为变爻在前。
+
+- 变爻：动爻变出的地支，六亲照本卦之宫配，等于用神六亲。候选按爻位升序。
+- 日月：月建或日辰的地支，按本卦之宫配出的六亲等于用神六亲。候选先月建、后日辰。
+- 候选的顺序不表示优先。多于一处时 `两现` 为 true，`chosen` 为 null，引擎不取一。
+- 来源为变爻或日月时，`伏藏` 为 false，各爻 `伏神` 为 null，`positions` 为 `[]`。
+- `assessment`：只有一处候选时，`用神` 为该处的事实，`position` 为 null，另带 `来源` 与 `变爻位` 或 `日月`；多处时不给 `用神`。`原神`、`忌神`、`仇神` 照常给出。用神不挂 `relations`。
+
+0.2.0 起 `伏藏` 只表示来源为伏神。旧版在用神不在现爻时一律为 true。

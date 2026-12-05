@@ -59,6 +59,16 @@ def _entry_dict(e: ForceEntry) -> dict:
     }
 
 
+_CANDIDATE_FACTS = ("wangShuai", "得令", "得日", "月破", "旬空", "日冲")
+
+
+def _candidate_dict(c: dict) -> dict:
+    """变爻或日月候选的契约形态：位置键 + 地支五行 + 旺衰空破事实。"""
+    facts = _entry_dict(c["force"])
+    return {**c["place"], "支": c["zhi"], "wuXing": c["wx"],
+            **{k: facts[k] for k in _CANDIDATE_FACTS}}
+
+
 def build_reading(
     *,
     category: str,
@@ -87,26 +97,38 @@ def build_reading(
              yao_flags(primary, month_branch, day_zhi, xunkong)}
 
     ys = select_yongshen(primary, category, month_branch, day_zhi,
-                         xunkong, moving_set, day_gan)
+                         xunkong, moving_set, day_gan, bian)
 
     def mk_entry(liuqin, pos):
         return force_entry(primary, pos, liuqin, month_branch, day_zhi,
                            xunkong, moving_set, bian)
 
-    # 用神上卦时给出 用神/原神/忌神 力量评估；伏藏时据飞伏 + 伏神旺衰填充（engine-feifu）
+    def roles(yong_wx: str) -> dict:
+        """原神、忌神、仇神：由用神五行推六亲，取本卦首见之爻评估。"""
+        yuan_lq, ji_lq, chou_lq = _yuan_ji_chou_liuqin(yong_wx, primary.palace_wuxing)
+        return {
+            "原神": _entry_dict(mk_entry(yuan_lq, _first_pos(primary, yuan_lq))),
+            "忌神": _entry_dict(mk_entry(ji_lq, _first_pos(primary, ji_lq))),
+            "仇神": _entry_dict(mk_entry(chou_lq, _first_pos(primary, chou_lq))),
+        }
+
+    # 用神上卦时给出 用神/原神/忌神 力量评估；见于变爻或日月时取候选事实；
+    # 伏藏时据飞伏 + 伏神旺衰填充（engine-feifu）
     yong_pos = ys["chosen"]
+    candidates = ys["候选"]
     fushen_pos = ys.get("fushen", {}).get("position") if ys["伏藏"] else None
     feifu_rel = None       # 飞伏生克（伏藏时算；供 Line.伏神.feiFu 与 assessment.用神）
     assessment = {}
     if yong_pos is not None:
         yong_wx = primary.yaos[yong_pos - 1].wuxing
-        yuan_lq, ji_lq, chou_lq = _yuan_ji_chou_liuqin(yong_wx, primary.palace_wuxing)
-        assessment = {
-            "用神": _entry_dict(mk_entry(ys["liuqin"], yong_pos)),
-            "原神": _entry_dict(mk_entry(yuan_lq, _first_pos(primary, yuan_lq))),
-            "忌神": _entry_dict(mk_entry(ji_lq, _first_pos(primary, ji_lq))),
-            "仇神": _entry_dict(mk_entry(chou_lq, _first_pos(primary, chou_lq))),
-        }
+        assessment = {"用神": _entry_dict(mk_entry(ys["liuqin"], yong_pos)), **roles(yong_wx)}
+    elif candidates:
+        # 用神见于变爻或日月：只有一处才给用神一项；多处不取一，事实只在 yongShen.候选
+        assessment = roles(candidates[0]["wx"])   # 同一六亲五行相同
+        if len(candidates) == 1:
+            c = candidates[0]
+            yong = {**_entry_dict(c["force"]), "来源": ys["来源"], **c["place"]}
+            assessment = {"用神": yong, **assessment}
     elif ys["伏藏"] and ys.get("fushen"):
         # 伏藏：飞神=本卦同位可见爻；飞伏生克 + 伏神旺衰（事实，不下"能否出伏"结论）
         fs = ys["fushen"]
@@ -120,13 +142,7 @@ def build_reading(
         fu_entry["feiFu"] = feifu_rel
         fu_entry["伏藏"] = True
         fu_entry["伏神位"] = fs["position"]
-        yuan_lq, ji_lq, chou_lq = _yuan_ji_chou_liuqin(fs["wuxing"], primary.palace_wuxing)
-        assessment = {
-            "用神": fu_entry,
-            "原神": _entry_dict(mk_entry(yuan_lq, _first_pos(primary, yuan_lq))),
-            "忌神": _entry_dict(mk_entry(ji_lq, _first_pos(primary, ji_lq))),
-            "仇神": _entry_dict(mk_entry(chou_lq, _first_pos(primary, chou_lq))),
-        }
+        assessment = {"用神": fu_entry, **roles(fs["wuxing"])}
 
     # 断法关系（engine-fadu-extend）：反吟伏吟 / 合（逐爻）+ 卦层 / 用神生旺墓绝
     rel_by_pos = line_relations(primary, bian, moving_set, day_zhi, month_branch)
@@ -184,6 +200,8 @@ def build_reading(
         "changed": chart_dict(bian, False) if bian else None,
         "yongShen": {"liuQin": ys["liuqin"], "positions": ys["positions"],
                      "chosen": ys["chosen"], "两现": ys["两现"], "伏藏": ys["伏藏"],
-                     "应爻为纲": ys.get("应爻为纲", False)},
+                     "应爻为纲": ys.get("应爻为纲", False),
+                     "来源": ys["来源"],
+                     "候选": [_candidate_dict(c) for c in candidates]},
         "assessment": assessment,
     }
