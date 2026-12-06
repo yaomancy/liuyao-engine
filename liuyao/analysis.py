@@ -56,6 +56,10 @@ CATEGORY_TO_YONGSHEN = {
 # （应代表所谋之事/彼方），见 expand-question-types/design D2。
 YING_AS_YONGSHEN = {"方案占", "谋望"}
 
+# override_yongshen 合法值：六亲五种 + 世爻 + 应爻
+_VALID_OVERRIDE: frozenset[str] = frozenset({"官鬼", "妻财", "子孙", "父母", "兄弟", "世爻", "应爻"})
+_LIUQIN_OVERRIDE: frozenset[str] = frozenset({"官鬼", "妻财", "子孙", "父母", "兄弟"})
+
 
 def is_known_category(category: str) -> bool:
     return category in CATEGORY_TO_YONGSHEN or category in YING_AS_YONGSHEN
@@ -218,6 +222,7 @@ def select_yongshen(
     moving: set[int],
     day_gan: int,
     bian: HexagramChart | None,
+    override: str | None = None,
 ) -> dict:
     """返回 {liuqin, positions, chosen, 两现, 伏藏, 来源, 候选, fushen?, 应爻为纲?}。
 
@@ -225,9 +230,27 @@ def select_yongshen(
     日月、伏神，取到即止（规则清单 YS-04 至 YS-07）。来源为变爻或日月，或现爻两现
     分不出（YS-08 至 YS-10）时，候选逐处列出，不止一处标两现、不取一，chosen 为 None。
     bian 为变卦（无动爻时为 None）；候选每项为 {place, zhi, wx, force}，由组装层转成契约字段。
+
+    override（override_yongshen）：产品侧直接指定用神——六亲名走全链路；
+    "世爻"/"应爻" 取对应爻位。不传时按 category 走原映射，行为不变。
     """
-    # 方案占/谋望：以应爻为用神之纲（应代表所谋之事/彼方）。应爻恒上卦，无伏藏。
-    if category in YING_AS_YONGSHEN:
+    if override is not None and override not in _VALID_OVERRIDE:
+        raise ValueError(f"无效的 override_yongshen: {override!r}")
+
+    # 显式世/应爻：取对应爻位作用神，来源现爻；应爻为纲只留给方案占的隐式路径
+    if override in ("世爻", "应爻"):
+        want = "世" if override == "世爻" else "应"
+        yp = next((y.position for y in chart.yaos if y.shiying == want), None)
+        if yp is None:
+            raise ValueError(f"卦盘缺少{want}爻，无法以{override}为用神: {category}")
+        yao = chart.yaos[yp - 1]
+        return {"liuqin": yao.liuqin, "positions": [yp], "chosen": yp,
+                "两现": False, "伏藏": False, "应爻为纲": False,
+                "来源": "现爻", "候选": []}
+
+    liuqin = override if override in _LIUQIN_OVERRIDE else None
+    if liuqin is None and category in YING_AS_YONGSHEN:
+        # 方案占/谋望：以应爻为用神之纲（应代表所谋之事/彼方）。应爻恒上卦，无伏藏。
         # 应爻由装卦写入。找不到时明确失败，避免把 None 拿去减 1。
         yp = next((y.position for y in chart.yaos if y.shiying == "应"), None)
         if yp is None:
@@ -237,7 +260,8 @@ def select_yongshen(
                 "两现": False, "伏藏": False, "应爻为纲": True,
                 "来源": "现爻", "候选": []}
 
-    liuqin = CATEGORY_TO_YONGSHEN[category]
+    if liuqin is None:
+        liuqin = CATEGORY_TO_YONGSHEN[category]
     positions = chart.liuqin_positions(liuqin)
 
     if positions:
