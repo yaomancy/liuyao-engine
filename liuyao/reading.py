@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .analysis import (
     ForceEntry,
+    _VALID_OVERRIDE,
     feifu,
     force_entry,
     fushen_force,
@@ -76,12 +77,16 @@ def build_reading(
     bits: str,
     moving: dict[int, str],
     four_pillars: FourPillars,
+    override: str | None = None,
 ) -> dict:
     """组装结构化卦象 dict（契约见 hexagram-json-contract.md）。
 
     moving: {爻位(1-6): '老阳'|'老阴'}；其余爻为静。
+    override: 产品侧直接指定用神（override_yongshen）；None 时按 category 走原映射。
     """
-    if not is_known_category(category):
+    if override is not None and override not in _VALID_OVERRIDE:
+        raise ValueError(f"无效的 override_yongshen: {override!r}")
+    if override is None and not is_known_category(category):
         raise ValueError(f"未知问题类别: {category}")
 
     day_gan = four_pillars.day.gan
@@ -97,7 +102,7 @@ def build_reading(
              yao_flags(primary, month_branch, day_zhi, xunkong)}
 
     ys = select_yongshen(primary, category, month_branch, day_zhi,
-                         xunkong, moving_set, day_gan, bian)
+                         xunkong, moving_set, day_gan, bian, override=override)
 
     def mk_entry(liuqin, pos):
         return force_entry(primary, pos, liuqin, month_branch, day_zhi,
