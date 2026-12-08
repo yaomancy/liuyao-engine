@@ -81,8 +81,13 @@ def test_ying_as_yongshen_unchanged(category):
 def test_explicit_none_equals_default(category):
     """override=None 显式传入与不传 override 时 JSON 输出逐字节相等。"""
     fp = _fp()
-    kwargs = dict(category=category, text="", bits=_BITS,
-                  moving=_MOVING, four_pillars=fp)
+    kwargs = {
+        "category": category,
+        "text": "",
+        "bits": _BITS,
+        "moving": _MOVING,
+        "four_pillars": fp,
+    }
     r_default = build_reading(**kwargs)
     r_explicit = build_reading(**kwargs, override=None)
     assert json.dumps(r_default, ensure_ascii=False, sort_keys=True) == \

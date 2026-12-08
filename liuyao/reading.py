@@ -6,8 +6,8 @@
 from __future__ import annotations
 
 from .analysis import (
-    ForceEntry,
     _VALID_OVERRIDE,
+    ForceEntry,
     feifu,
     force_entry,
     fushen_force,
