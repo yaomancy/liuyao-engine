@@ -46,7 +46,7 @@ print(reading.keys())
 # dict_keys(['question','castTime','palace','卦象关系','primary','changed','yongShen','assessment'])
 ```
 
-公共 API：`toss` · `compute_four_pillars` · `cast_chart` · `build_reading`（外加 `CastResult` / `FourPillars` / `HexagramChart` 等数据类）。
+公共 API：`toss` · `compute_four_pillars` · `cast_chart` · `build_reading`（外加 `CastResult` / `FourPillars` / `HexagramChart` 等数据类）。`xun(日柱)` 返回日柱所在的旬：旬首、旬内十日、旬空与下一旬旬首。
 
 ## 为什么可信 / Why trust the numbers
 

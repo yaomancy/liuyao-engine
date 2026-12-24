@@ -74,14 +74,39 @@ def _to_jd(year: int, month: int, day: int, hour: int, minute: int) -> float:
     return sxtwl.toJD(t)
 
 
+def _xun_head_branch(day: GanZhi) -> int:
+    """日柱所在旬的旬首（甲日）地支：z0 = (日支 - 日干) % 12。"""
+    return (day.zhi - day.gan) % 12
+
+
 def _xunkong(day: GanZhi) -> tuple[int, int]:
     """旬空（空亡）两支。
 
-    旬首甲所在地支 z0 = (日支 - 日干) % 12；空亡 = z0 前两位（z0-2, z0-1）。
+    空亡 = 旬首地支 z0 的前两位（z0-2, z0-1）。
     例：庚寅日 g=6,z=2 → z0=(2-6)%12=8(申)=甲申旬 → 空 午(6)未(7)。
     """
-    z0 = (day.zhi - day.gan) % 12
+    z0 = _xun_head_branch(day)
     return ((z0 - 2) % 12, (z0 - 1) % 12)
+
+
+@dataclass(frozen=True)
+class Xun:
+    """一旬：自甲日起连续十个干支日，十干配不到的两支为旬空。"""
+
+    head: GanZhi  # 旬首，天干恒为甲
+    days: tuple[GanZhi, ...]  # 旬内十日，自旬首起
+    kong: tuple[int, int]  # 旬空两支（索引）
+    next_head: GanZhi  # 下一旬旬首
+
+
+def xun(day: GanZhi) -> Xun:
+    """日柱所在的旬。
+
+    例：庚戌日属甲辰旬（甲辰至癸丑），旬空寅卯，下一旬旬首甲寅。
+    """
+    z0 = _xun_head_branch(day)
+    days = tuple(GanZhi(n, (z0 + n) % 12) for n in range(10))
+    return Xun(head=days[0], days=days, kong=_xunkong(day), next_head=GanZhi(0, (z0 + 10) % 12))
 
 
 _SXTWL_REF_OFFSET = 480  # sxtwl 节气/干支参照系 = 东经120°北京时（UTC+8），实证见 fix-overseas-casttime-tz

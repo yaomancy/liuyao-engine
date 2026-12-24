@@ -20,15 +20,17 @@ from __future__ import annotations
 from .calendar import (
     FourPillars,
     GanZhi,
+    Xun,
     compute_four_pillars,
     four_pillars_from_ganzhi,
     ganzhi_from_str,
+    xun,
 )
 from .cast import CastResult, lines_from_tosses, toss, toss_line, yao_from_coins
 from .hexagram import GUA64, HexagramChart, Yao, cast_changed, cast_chart, find_fushen
 from .reading import build_reading
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     # 起卦
@@ -43,6 +45,8 @@ __all__ = [
     "ganzhi_from_str",
     "FourPillars",
     "GanZhi",
+    "xun",
+    "Xun",
     # 装卦
     "cast_changed",
     "cast_chart",
