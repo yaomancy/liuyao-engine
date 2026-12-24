@@ -188,3 +188,29 @@ def test_hour_out_of_range(hour):
 def test_tz_offset_out_of_range(offset):
     with pytest.raises(ValueError, match="tz_offset_minutes"):
         compute_four_pillars(2026, 8, 12, 10, 0, offset)
+
+
+@pytest.mark.parametrize(("day", "head", "last", "kong", "next_head"), [
+    ("庚戌", "甲辰", "癸丑", "寅卯", "甲寅"),
+    ("甲寅", "甲寅", "癸亥", "子丑", "甲子"),
+    ("癸亥", "甲寅", "癸亥", "子丑", "甲子"),
+    ("甲子", "甲子", "癸酉", "戌亥", "甲戌"),
+])
+def test_xun_names_the_ten_days_and_the_next_head(day, head, last, kong, next_head):
+    from liuyao.calendar import ganzhi_from_str, xun
+
+    found = xun(ganzhi_from_str(day))
+    assert (str(found.head), str(found.days[-1]), str(found.next_head)) == (head, last, next_head)
+    assert len(found.days) == 10 and ganzhi_from_str(day) in found.days
+    assert "".join(ZHI[i] for i in found.kong) == kong
+
+
+def test_xun_agrees_with_xunkong_over_the_sixty_days():
+    from liuyao.calendar import GanZhi, _xunkong, xun
+
+    for n in range(60):
+        day = GanZhi(n % 10, n % 12)
+        found = xun(day)
+        assert found.kong == _xunkong(day)
+        assert found.days[0] == found.head and found.head.gan == 0
+        assert xun(found.next_head).head == found.next_head
